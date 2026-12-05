@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import pathlib
@@ -123,7 +124,8 @@ def run(command):
     if not args or args[0] not in ALLOW or any(token in part for part in args for token in forbidden):
         return 2, "دستور خارج از فهرست مجاز: " + command
     try:
-        result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True, timeout=300, shell=False)
+        safe_env = {key: value for key, value in os.environ.items() if key not in {"GH_PAT", "GEMINI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN", "MCP_ACCESS_TOKEN", "CLOUDFLARE_API_TOKEN", "ACTIONS_RUNTIME_TOKEN"}}
+        result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True, timeout=300, shell=False, env=safe_env)
         return result.returncode, (result.stdout + "\n" + result.stderr)[-9000:]
     except subprocess.TimeoutExpired:
         return 124, "زمان اجرای دستور تمام شد."
@@ -138,7 +140,15 @@ def commit(message):
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode == 0:
         return
     subprocess.run(["git", "commit", "-m", message[:70]], cwd=ROOT, check=True)
-    subprocess.run(["git", "push", "origin", "HEAD"], cwd=ROOT, check=True)
+    token = os.getenv("GH_PAT", "")
+    if not token:
+        raise RuntimeError("GH_PAT برای ثبت Commit در مخزن مقصد تنظیم نشده است.")
+    auth = base64.b64encode(("x-access-token:" + token).encode()).decode()
+    push_env = os.environ.copy()
+    push_env["GIT_CONFIG_COUNT"] = "1"
+    push_env["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader"
+    push_env["GIT_CONFIG_VALUE_0"] = "AUTHORIZATION: basic " + auth
+    subprocess.run(["git", "push", "origin", "HEAD"], cwd=ROOT, check=True, env=push_env)
 
 def continue_run(task, repo, branch):
     token = os.getenv("GH_PAT", "")
