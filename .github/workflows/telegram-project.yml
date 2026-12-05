@@ -66,6 +66,9 @@ jobs:
           test -n "$TARGET_REPOSITORY" || { echo "مخزن مقصد مشخص نشده است." >&2; exit 1; }
           test -n "$AGENT_REQUEST" || { echo "شرح پروژه خالی است." >&2; exit 1; }
 
+      - name: بررسی Syntax عامل
+        run: python -m py_compile agent-core/agent/telegram_runner.py
+
       - name: اجرای حلقه خودمختار
         env:
           AGENT_WORKSPACE: target
