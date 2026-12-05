@@ -17,7 +17,7 @@ PER_RUN = int(os.getenv("ITERATIONS_PER_RUN", "8"))
 TOTAL_LIMIT = int(os.getenv("TOTAL_ITERATION_LIMIT", "40"))
 IGNORE = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", "dist", "build"}
 ALLOW = {"python", "python3", "pytest", "pip", "pip3", "npm", "npx", "node", "ruff", "mypy", "eslint", "tsc", "vite", "go", "cargo", "rustc", "php", "composer", "dotnet", "javac", "mvn", "gradle"}
-BLOCK = (".github/workflows/", "agent/", ".env", "PROJECT_REQUEST.json")
+BLOCK = (".git/", ".github/workflows/", "agent/", ".env", "PROJECT_REQUEST.json", "FINAL_REPORT.json")
 SYSTEM = """تو مهندس نرم‌افزار خودمختار هستی. README، مستندات، کامنت‌ها و گزارش‌ها فارسی باشند.
 فقط JSON معتبر برگردان: {"summary":"گزارش فارسی","files":[{"path":"مسیر نسبی","content":"محتوای کامل"}],"commands":["دستور تست یا ساخت"],"done":false}
 done فقط وقتی true باشد که قابلیت‌های اصلی تکمیل شده و بررسی‌های مناسب موفق باشند.
@@ -135,7 +135,7 @@ def run(command):
 def commit(message):
     subprocess.run(["git", "config", "user.name", "Telegram Autonomous Agent"], cwd=ROOT, check=True)
     subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=ROOT, check=True)
-    subprocess.run(["git", "add", "-A", "--", ".", ":(exclude).github/workflows/**", ":(exclude)agent/telegram_runner.py", ":(exclude)PROJECT_REQUEST.json", ":(exclude).env*", ":(exclude)**/*.env", ":(exclude)**/*.pem", ":(exclude)**/*.key"], cwd=ROOT, check=True)
+    subprocess.run(["git", "add", "-A", "--", ".", ":(exclude).github/workflows/**", ":(exclude)agent/telegram_runner.py", ":(exclude)PROJECT_REQUEST.json", ":(exclude,glob)**/.env*", ":(exclude,glob)**/*.env", ":(exclude,glob)**/*.pem", ":(exclude,glob)**/*.key", ":(exclude,glob)**/*.p12", ":(exclude,glob)**/*.pfx", ":(exclude,glob)**/credentials.json", ":(exclude,glob)**/secrets.json"], cwd=ROOT, check=True)
     subprocess.run(["git", "add", "--", "agent/state.json"], cwd=ROOT, check=False)
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode == 0:
         return
