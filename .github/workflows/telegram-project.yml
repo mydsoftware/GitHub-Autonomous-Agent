@@ -46,7 +46,7 @@ jobs:
           ref: ${{ github.event.client_payload.target_branch || inputs.target_branch || 'main' }}
           token: ${{ secrets.GH_PAT }}
           path: target
-          persist-credentials: true
+          persist-credentials: false
           fetch-depth: 0
 
       - name: آماده‌سازی Python
