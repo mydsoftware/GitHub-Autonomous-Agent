@@ -1,0 +1,100 @@
+name: اجرای خودمختار پروژه‌های تلگرامی
+run-name: اجرای پروژه ${{ github.event.client_payload.target_repository || inputs.target_repository }}
+
+on:
+  repository_dispatch:
+    types: [telegram-project]
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        description: مخزن عمومی مقصد به شکل owner/repository
+        required: true
+        type: string
+      request:
+        description: شرح پروژه
+        required: true
+        type: string
+      target_branch:
+        description: شاخه مقصد
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: telegram-agent-${{ github.event.client_payload.target_repository || inputs.target_repository }}
+  cancel-in-progress: false
+
+jobs:
+  autonomous-development:
+    name: تحلیل، توسعه، تست و ادامه خودکار
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: دریافت هسته عامل
+        uses: actions/checkout@v4
+        with:
+          path: agent-core
+
+      - name: دریافت مخزن پروژه
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.client_payload.target_repository || inputs.target_repository }}
+          ref: ${{ github.event.client_payload.target_branch || inputs.target_branch || 'main' }}
+          token: ${{ secrets.GH_PAT }}
+          path: target
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: آماده‌سازی Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: اعتبارسنجی تنظیمات
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TARGET_REPOSITORY: ${{ github.event.client_payload.target_repository || inputs.target_repository }}
+          AGENT_REQUEST: ${{ github.event.client_payload.request || inputs.request }}
+        run: |
+          test -n "$GH_PAT" || { echo "Secret با نام GH_PAT تنظیم نشده است." >&2; exit 1; }
+          test -n "$GEMINI_API_KEY" || { echo "Secret با نام GEMINI_API_KEY تنظیم نشده است." >&2; exit 1; }
+          test -n "$TARGET_REPOSITORY" || { echo "مخزن مقصد مشخص نشده است." >&2; exit 1; }
+          test -n "$AGENT_REQUEST" || { echo "شرح پروژه خالی است." >&2; exit 1; }
+
+      - name: اجرای حلقه خودمختار
+        env:
+          AGENT_WORKSPACE: target
+          AGENT_REQUEST: ${{ github.event.client_payload.request || inputs.request }}
+          TARGET_REPOSITORY: ${{ github.event.client_payload.target_repository || inputs.target_repository }}
+          TARGET_BRANCH: ${{ github.event.client_payload.target_branch || inputs.target_branch || 'main' }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}
+          ITERATIONS_PER_RUN: "8"
+          TOTAL_ITERATION_LIMIT: "40"
+        run: python agent-core/agent/telegram_runner.py
+
+      - name: نمایش وضعیت نهایی
+        if: always()
+        run: |
+          if [ -f target/agent/state.json ]; then
+            cat target/agent/state.json
+          else
+            echo "فایل وضعیت پروژه تولید نشده است."
+          fi
+
+      - name: بارگذاری گزارش اجرا
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-agent-${{ github.run_number }}
+          path: |
+            target/agent/state.json
+            target/FINAL_REPORT.json
+          if-no-files-found: ignore
+          retention-days: 7
