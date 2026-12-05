@@ -1,0 +1,25 @@
+name: اعتبارسنجی عامل تلگرامی
+
+on:
+  pull_request:
+    paths:
+      - "agent/telegram_runner.py"
+      - ".github/workflows/telegram-project.yml"
+      - ".github/workflows/validate-telegram-agent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: دریافت پروژه
+        uses: actions/checkout@v4
+      - name: آماده‌سازی Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: بررسی Syntax
+        run: python -m py_compile agent/telegram_runner.py
